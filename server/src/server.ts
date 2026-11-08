@@ -160,7 +160,8 @@ bootstrapReady.then(async () => {
         }
         // ADR-0169 · begitu baris ditutup, backlog yang tadinya berjalan langsung dicoba
         // dilanjutkan otomatis — TANPA menunggu klik "Lanjutkan" manusia.
-        if (n) {
+        // ADR-0235 · saklar `autoResumeSessions` (default MATI) mengatur SEMUA sesi — backlog & bebas.
+        if (n && (await getSetting()).autoResumeSessions) {
           const { resumed, failed, deferred } = await resumeReconciledSessions(reconcileCutoff);
           if (resumed.length)
             console.log(`auto-resume: ${resumed.length} sesi dilanjutkan otomatis (${resumed.join(", ")})`);

@@ -481,6 +481,9 @@ model SessionHistory {
   // ADR-0234 · akun runtime saat sesi lahir (`RuntimeAccount.id` atau `default:<runtime>`). Tanpa FK:
   // riwayat bertahan sesudah akunnya dihapus. null = baris lama / akun bawaan.
   accountId       String?
+  // ADR-0235 · UUID percakapan claude (`--session-id`) supaya auto-resume sesi bebas memulihkan
+  // PERCAKAPAN yang sama (`--resume`), bukan sekadar membuka agen kosong. null = bukan claude / baris lama.
+  agentSessionId  String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

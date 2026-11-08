@@ -63,6 +63,16 @@ export async function recordFailure(specId: string, title: string, projectId: st
   }).catch(() => { /* P2002: sudah ada */ });
 }
 
+// ADR-0235 · sesi BEBAS (tanpa backlog) yang gagal/ditunda saat auto-resume. `specId` null; `sessionId`
+// asli sesi jadi target aksi "Buka". Dedup per sesi + alasan-sapuan lewat `key`.
+export async function recordFreeResumeIssue(
+  sessionId: string, title: string, projectId: string | null, reason: string,
+): Promise<void> {
+  await prisma.notification.create({
+    data: { type: "fail", key: `fail:resume:${sessionId}:${Date.now()}`, specId: null, sessionId, title: `Gagal: ${title} — ${reason}`, projectId },
+  }).catch(() => { /* best-effort */ });
+}
+
 // SPEC-486 · ADR-0103 · hasil auto-merge sebuah backlog item. Baris ini merangkap DUA peran:
 // laporan ke operator DAN penanda idempotensi durable — `key` unik membuat sweep berikutnya
 // (dan sweep sesudah restart) tak pernah mencoba item yang sama dua kali. Pola yang sama dipakai

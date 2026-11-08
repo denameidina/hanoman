@@ -149,3 +149,70 @@ describe("resumeReconciledSessions (ADR-0169)", () => {
     expect(recordDeferred).not.toHaveBeenCalled();
   });
 });
+
+describe("resumeReconciledSessions · sesi bebas (ADR-0235)", () => {
+  const born = (sessionId: string, kind: string, over: Record<string, unknown> = {}) =>
+    beginSession({
+      sessionId, projectId: PROJECT_ID, kind, agent: "claude", cwd: `/repo/${sessionId}`,
+      ...over,
+    } as Parameters<typeof beginSession>[0]);
+
+  it("membuka terminal/shell/term-*/flow; melewati lead, vps, telegram, worktree konflik; membawa runtime & agentSessionId", async () => {
+    await born("aaaa1111", "terminal", { model: "opus", agentSessionId: "11111111-1111-1111-1111-111111111111" });
+    await born("sh000001", "shell");
+    await born("term-bbbb", "worktree", { branch: "term/bbbb" });
+    await born("merge-spec-1", "worktree");
+    await born("lead-x", "lead");
+    await born("vps-1", "vps");
+    await born("reverse-p", "reverse", { flow: "reverse" });
+    const cutoff = new Date();
+    await reconcileHistory([]);
+
+    const seen: Record<string, unknown> = {};
+    const deps: ResumeDeps = {
+      startSpec: async () => { throw new Error("tak boleh"); },
+      recordFail: async () => { throw new Error("tak boleh"); },
+      recordDeferred: async () => { throw new Error("tak boleh"); },
+      startFree: async (c) => { seen[c.sessionId] = c; },
+      recordFreeIssue: async () => { throw new Error("tak boleh"); },
+    };
+    const report = await resumeReconciledSessions(cutoff, deps);
+    expect(Object.keys(seen).sort()).toEqual(["aaaa1111", "reverse-p", "sh000001", "term-bbbb"]);
+    expect(report.resumed).toHaveLength(4);
+    expect(seen["aaaa1111"]).toMatchObject({ agent: "claude", model: "opus", agentSessionId: "11111111-1111-1111-1111-111111111111" });
+    expect(seen["term-bbbb"]).toMatchObject({ branch: "term/bbbb" });
+  });
+
+  it("gagal → dicatat per sesi & lanjut; ditolak gerbang → deferred", async () => {
+    await born("aaaa1111", "terminal");
+    await born("aaaa2222", "terminal");
+    await born("aaaa3333", "terminal");
+    const cutoff = new Date();
+    await reconcileHistory([]);
+    const notes: string[] = [];
+    const deps: ResumeDeps = {
+      startSpec: async () => { throw new Error("tak boleh"); },
+      recordFail: async () => {}, recordDeferred: async () => {},
+      startFree: async (c) => {
+        if (c.sessionId === "aaaa1111") throw new Error("cwd hilang");
+        if (c.sessionId === "aaaa2222") throw new LaunchAdmissionError("capacity", admissionFixture);
+      },
+      recordFreeIssue: async (id, _t, _p, reason) => { notes.push(`${id}:${reason}`); },
+    };
+    const report = await resumeReconciledSessions(cutoff, deps);
+    expect(report).toEqual({ resumed: ["aaaa3333"], failed: ["aaaa1111"], deferred: ["aaaa2222"] });
+    expect(notes).toHaveLength(2);
+  });
+
+  it("baris rekonsiliasi lama (sebelum cutoff) tak ikut dibuka", async () => {
+    await born("aaaa1111", "terminal");
+    await reconcileHistory([]);
+    const cutoff = new Date(Date.now() + 1000);
+    const deps: ResumeDeps = {
+      startSpec: async () => { throw new Error("tak boleh"); },
+      recordFail: async () => {}, recordDeferred: async () => {},
+      startFree: async () => { throw new Error("tak boleh"); },
+    };
+    expect(await resumeReconciledSessions(cutoff, deps)).toEqual({ resumed: [], failed: [], deferred: [] });
+  });
+});

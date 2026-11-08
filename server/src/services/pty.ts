@@ -18,6 +18,7 @@ import {
   enrichPhases, readPhases, readPhasesAsync, sessionComplete, sessionCompleteAsync, trackDoneSeen, type Phase, type PhaseInvocation,
 } from "./session-phases";
 import { sessionIdForSpec } from "./session-id";
+import { claudeConversationExists } from "./claude-conversation";
 import { createAntigravityEnvBootstrap, cleanupAntigravityEnvBootstrap } from "./antigravity-env-bootstrap";
 import { antigravityBin } from "./antigravity-runtime";
 import { cleanupInjectedSkills, injectGlobalSkills } from "./skill-inject";
@@ -694,6 +695,7 @@ export type SessionBirth = {
   sessionId: string; projectId: string; specId?: string; flow?: string; kind: SessionKind;
   agent: Agent; model?: string; effort?: string; branch?: string; cwd: string;
   accountId?: string;   // ADR-0234
+  agentSessionId?: string;   // ADR-0235 · UUID percakapan claude, dasar `--resume` saat auto-resume
 };
 export type SessionDeath = { sessionId: string; exitCode: number | null; transcript: string | null };
 type SessionHooks = { onBirth?: (b: SessionBirth) => void; onDeath?: (d: SessionDeath) => void };
@@ -835,6 +837,10 @@ export type CreateOpts = {
   askVia?: AskVia;
   // ADR-0234 · akun runtime pilihan pemanggil (sudah divalidasi). Kosong = default runtime.
   accountId?: string;
+  // ADR-0235 · percakapan claude. `agentSessionId` memasang UUID percakapan (`--session-id`, atau
+  // `--resume` bila `resumeAgentSession`) supaya auto-resume pasca-reboot memulihkan percakapan yang
+  // SAMA. Tanpa ini sesi claude non-backlog dapat UUID baru. Runtime lain mengabaikannya.
+  agentSessionId?: string; resumeAgentSession?: boolean;
 };
 
 export function createSession(projectId: string, cwd: string, opts: CreateOpts = {}): SessionInfo {
@@ -1088,6 +1094,11 @@ export function createSession(projectId: string, cwd: string, opts: CreateOpts =
   // ADR-0234 · hanya sesi AGEN; shell/console tak membawa akun. Resolver boleh melempar (agy sibuk) —
   // itu terjadi sebelum tmux menyentuh apa pun.
   const account = opts.command ? null : accountResolver(agent, opts.accountId);
+  // ADR-0235 · hanya claude non-backlog: sesi backlog melanjutkan lewat prompt (ADR-0084), bukan `--resume`.
+  const convId = !opts.command && agent === "claude" && !opts.specId ? (opts.agentSessionId ?? randomUUID()) : undefined;
+  const canResumeConv = !!convId && !!opts.agentSessionId && !!opts.resumeAgentSession
+    && claudeConversationExists(convId, account?.env?.CLAUDE_CONFIG_DIR);
+  const convArg = convId ? `${canResumeConv ? "--resume" : "--session-id"} ${sq(convId)}` : "";
   let argv: string;
   if (opts.command) {
     argv = opts.command.map(sq).join(" ");
@@ -1136,7 +1147,7 @@ export function createSession(projectId: string, cwd: string, opts: CreateOpts =
     }
     argv = (agent === "antigravity"
       ? [sq(agentBin(agent)), flags, ...(promptArg ? ["--prompt-interactive", promptArg] : [])]
-      : [sq(agentBin(agent)), promptArg, flags, agentsArg, nativeAgentArgs, skillsArg])
+      : [sq(agentBin(agent)), promptArg, flags, convArg, agentsArg, nativeAgentArgs, skillsArg])
       .filter(Boolean).join(" ");
   }
 
@@ -1291,6 +1302,7 @@ export function createSession(projectId: string, cwd: string, opts: CreateOpts =
     sessionId: id, projectId, specId: opts.specId, flow: opts.flow,
     kind,
     agent, model: opts.model, effort: opts.effort, branch: opts.branch, cwd, accountId: account?.id,
+    ...(convId ? { agentSessionId: convId } : {}),
   });
   return { id, projectId, specId: opts.specId, flow: opts.flow, cwd, branch: opts.branch, exited: false, decision: false, agent,
     ...(account ? { accountId: account.id } : {}) };

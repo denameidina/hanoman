@@ -287,6 +287,9 @@ Singleton `id = 1`, kolom `data` (Json) berbentuk `zSetting`:
 - `notifyDecisionTelegram` (bool, default `true`, [ADR-0226](../adr/0226-notifikasi-keputusan-ke-telegram.md)):
   dorong notifikasi `decision` baru ke Telegram. Tak berefek tanpa bot token + allowlist. Kunci JSON
   di blob `Setting`, bukan kolom — nol migration.
+- `autoResumeSessions` (bool, default **false**, [ADR-0235](../adr/0235-saklar-auto-resume-semua-sesi.md)):
+  saklar tunggal auto-resume semua sesi (backlog + bebas) yang terputus paksa. Kunci JSON di blob `Setting`.
+  `SessionHistory.agentSessionId` (String?, migration `20261108090000`): UUID percakapan claude untuk `--resume`.
 - `phaseModels` **dicabut** (SPEC-252, [ADR-0061](../adr/0061-model-effort-per-sesi-picker-start.md),
   mengamandemen [ADR-0058](../adr/0058-model-effort-per-fase.md)): matrix model/effort **per fase** tak
   andal — ia bergantung agen mengetik `/model`+`/effort` di batas fase, padahal agen menembus batas fase
