@@ -52,6 +52,7 @@ export async function beginSession(b: SessionBirth): Promise<void> {
       title: await titleFor(b.specId), kind: b.kind, flow: b.flow ?? null, agent: b.agent,
       model: b.model ?? null, effort: b.effort ?? null, branch: b.branch ?? null, cwd: b.cwd,
       accountId: b.accountId ?? null,   // ADR-0234
+      agentSessionId: b.agentSessionId ?? null,   // ADR-0235
     },
   });
 }
@@ -267,6 +268,41 @@ export async function reconciledRuntimesSince(cutoff: Date): Promise<Map<string,
     });
   }
   return out;
+}
+
+// ADR-0235 · sesi BEBAS (tanpa backlog) yang baru direkonsiliasi pada sapuan boot ini — kandidat
+// auto-resume lewat saklar `autoResumeSessions`. Hanya kelas yang punya arti dibuka lagi:
+// terminal agen, terminal agen ber-worktree (`term-*`), shell mentah, dan sesi project-level
+// (reverse/prd/scaffold/breakdown). Sengaja DI LUAR: `lead` (mesin lead sendiri, ADR-0228), `telegram`
+// (gateway), `vps` (sesi ssh), dan sesi `worktree` konflik (`merge-*`, dibuat dari aksi manusia).
+// Baris terbaru per `sessionId` (id bebas bisa berulang pada flow deterministik).
+const FREE_FLOW_KINDS = new Set(["reverse", "prd", "scaffold", "breakdown"]);
+export type FreeSessionCandidate = {
+  sessionId: string; projectId: string; kind: string; flow: string | null; agent: "claude" | "codex" | "antigravity";
+  model?: string; effort?: string; accountId?: string; branch?: string; cwd: string; agentSessionId?: string;
+};
+export async function reconciledFreeSessionsSince(cutoff: Date): Promise<FreeSessionCandidate[]> {
+  const rows = await prisma.sessionHistory.findMany({
+    where: { endedReason: RECONCILED, reconciledAt: { gte: cutoff }, specId: null },
+    orderBy: { startedAt: "desc" },
+  });
+  const seen = new Set<string>();
+  const out: FreeSessionCandidate[] = [];
+  for (const r of rows) {
+    if (seen.has(r.sessionId)) continue;
+    seen.add(r.sessionId);
+    const eligible = r.kind === "terminal" || r.kind === "shell" || FREE_FLOW_KINDS.has(r.kind)
+      || (r.kind === "worktree" && r.sessionId.startsWith("term-"));
+    if (!eligible) continue;
+    out.push({
+      sessionId: r.sessionId, projectId: r.projectId, kind: r.kind, flow: r.flow,
+      agent: r.agent === "antigravity" ? "antigravity" : r.agent === "codex" ? "codex" : "claude",
+      ...(r.model ? { model: r.model } : {}), ...(r.effort ? { effort: r.effort } : {}),
+      ...(r.accountId ? { accountId: r.accountId } : {}), ...(r.branch ? { branch: r.branch } : {}),
+      cwd: r.cwd, ...(r.agentSessionId ? { agentSessionId: r.agentSessionId } : {}),
+    });
+  }
+  return out.reverse();   // urutan lahir: yang tertua dibuka lebih dulu
 }
 
 // Dipanggil server.ts sebelum request pertama. Hook fire-and-forget di pty menelan error, jadi

@@ -484,6 +484,9 @@ export const zSetting = z.object({
   notifyDecision: z.boolean().default(true),                              // SPEC-184
   notifyDecisionSound: z.enum(NOTIFY_SOUNDS).default("alert"),            // SPEC-184
   notifyDecisionTelegram: z.boolean().default(true),                      // ADR-0226 · dorong "menunggu keputusan" ke Telegram
+  // ADR-0235 · saklar tunggal auto-resume SEMUA sesi (backlog + bebas) yang terputus paksa (reboot/crash).
+  // Default MATI — mengamandemen ADR-0169 (dulu selalu nyala untuk backlog).
+  autoResumeSessions: z.boolean().default(false),
   agentAccessEnabled: z.boolean().default(false),                        // SPEC-257 · master switch akses AI agent
   scheduler: zScheduler.default(SCHEDULER_DEFAULTS),                      // SPEC-294 · ADR-0072 · knob scheduler (default mati)
   goal: zGoal.default(GOAL_DEFAULTS),                                     // SPEC-332 · ADR-0073 · mode goal (default mati)

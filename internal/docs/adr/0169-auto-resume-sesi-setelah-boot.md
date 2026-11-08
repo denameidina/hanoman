@@ -2,7 +2,8 @@
 
 - Status: Accepted · **keputusan #4 diamandemen [0170](0170-orkestrasi-mutu-subagent-foreground-reviewer-beban.md)**
   (2026-09-25): `bypassCapacity` dicabut — auto-resume tunduk cap/beban host; kandidat yang ditolak dicatat
-  `deferred` dan dilanjutkan manual.
+  `deferred` dan dilanjutkan manual. **Keputusan #6 diamandemen [0235](0235-saklar-auto-resume-semua-sesi.md)**:
+  kini ada saklar `autoResumeSessions` (default mati) dan sesi bebas ikut.
 - Tanggal: 2026-09-22
 - SPEC: — (brainstorm langsung di sesi Claude Code, bukan lewat backlog hanoman)
 - Terkait: melengkapi [0084](0084-melanjutkan-sesi-backlog.md) (jalur `resume` dipakai apa

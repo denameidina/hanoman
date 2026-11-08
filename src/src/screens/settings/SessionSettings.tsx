@@ -25,7 +25,7 @@ import { RuntimeAccounts } from "./RuntimeAccounts";
 import type { SettingsStore } from "./useSettingsStore";
 import { useSettingField } from "./useSettingField";
 
-type SwitchKey = "notifyDone" | "notifyDecision" | "notifyDecisionTelegram" | "notifyFail" | "autoDefault" | "autoScaffold";
+type SwitchKey = "notifyDone" | "notifyDecision" | "notifyDecisionTelegram" | "notifyFail" | "autoDefault" | "autoScaffold" | "autoResumeSessions";
 
 /** Nilai RadioGroup "Tampilkan Hanoman (pet)" → preferensi per-browser (null = default per tier). */
 const PET_PREF_OF: Record<string, PetEnabled> = { default: null, tampil: true, sembunyi: false };
@@ -77,6 +77,7 @@ export function SessionSettings({ s, store, onToast, codexVer }: {
   // ── Perilaku sesi ─────────────────────────────────────────────────────────
   const autoDefault = useSwitchSetting(store, "autoDefault", s.autoDefault, "Full-auto default");
   const autoScaffold = useSwitchSetting(store, "autoScaffold", s.autoScaffold, "Auto-scaffold");
+  const autoResumeSessions = useSwitchSetting(store, "autoResumeSessions", s.autoResumeSessions ?? false, "Lanjutkan sesi otomatis");
 
   // ── Default agen & model (blok milik agen terpilih yang dipakai sesi baru) ──
   const agent = s.agent ?? "claude";
@@ -199,6 +200,13 @@ export function SessionSettings({ s, store, onToast, codexVer }: {
           save={autoScaffold}>
           <Switch aria-label="Auto-scaffold" checked={autoScaffold.value}
             onChange={(v: boolean) => autoScaffold.set(v)} />
+        </SettingRow>
+        <SettingRow title="Lanjutkan semua sesi otomatis setelah restart"
+          desc="Bila device restart atau hanoman crash, sesi yang terputus (backlog maupun sesi bebas) dibuka lagi otomatis. Sesi claude memulihkan percakapannya; codex/antigravity dibuka baru di folder yang sama. Tunduk batas kapasitas host. Default: mati."
+          search="resume lanjutkan otomatis restart reboot sesi terminal"
+          save={autoResumeSessions}>
+          <Switch aria-label="Lanjutkan sesi otomatis setelah restart" checked={autoResumeSessions.value}
+            onChange={(v: boolean) => autoResumeSessions.set(v)} />
         </SettingRow>
         {/* Preferensi per-browser (ui-state/pet-pref.ts), bukan Setting server: tanpa `save`, tak ada PUT. */}
         <SettingRow title="Tampilkan Hanoman (pet)" last search="pet hanoman maskot tampil sembunyi"

@@ -118,6 +118,7 @@ export const S_DEFAULTS: Setting = {
   autoDefault: true, autoScaffold: true, notifyFail: true,
   notifyDone: true, notifySound: "short",
   notifyDecision: true, notifyDecisionSound: "alert", notifyDecisionTelegram: true,
+  autoResumeSessions: false,
   agentAccessEnabled: false,
   scheduler: SCHEDULER_DEFAULTS,
   goal: GOAL_DEFAULTS,
