@@ -46,6 +46,19 @@ dan `resetTime`.
 5. **Hanya macOS.** Di platform lain go-keyring memakai secret-service atau berkas yang lokasinya belum
    diverifikasi → `unavailable`, dinyatakan alih-alih ditebak.
 
+## Amandemen 2026-11-29 — grup Gemini di agy 1.5.19
+
+Pada akun yang diuji, permintaan lama mengembalikan HTTP 200 berisi grup Claude/GPT saja. Permintaan
+dengan versi CLI ke host lama memuat Gemini, tetapi melaporkan 100% tersisa saat `/usage` menunjukkan
+sekitar 90,59% untuk jendela mingguan. Host `daily-cloudcode-pa.googleapis.com` yang dipakai agy
+mengembalikan kedua grup dengan angka Gemini yang sesuai dengan `/usage` saat User-Agent mengikuti
+format `antigravity/cli/<versi terpasang> (hanoman)`.
+
+Service kuota akun bawaan dan akun terdaftar memakai host tersebut bila probe versi agy tersedia.
+Bila versi tidak terbaca atau permintaan utama gagal, gunakan permintaan lama dengan sisa anggaran
+waktu 5 detik. Bila sumber hanya memberi sebagian grup, tampilkan data yang dikirim Google.
+Kontrak DTO, tool MCP, dan grup siar mengikuti keputusan di atas.
+
 ## Alternatif yang ditolak
 
 - **Badge status saja (tanpa angka).** Aman, tapi tak menjawab "berapa sisa kuota".

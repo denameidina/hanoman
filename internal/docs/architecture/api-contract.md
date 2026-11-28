@@ -816,10 +816,11 @@ POST     /runtime-accounts/:id/check    # → RuntimeAccountDTO (status login te
 GET      /limits/antigravity            # AntigravityLimitsDTO { status, windows[], fetchedAt }  (ADR-0224)
 #   Limit langganan ANTIGRAVITY CLI (`agy`). agy tak menulis kuota ke disk, jadi server membaca token
 #   OAuth agy dari Keychain macOS (go-keyring: service `gemini`, akun `antigravity`) dan memanggil
-#   POST https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary — endpoint yang sama
-#   dengan yang dipanggil agy, internal & tak terdokumentasi; UA wajib memuat `antigravity` (tanpanya
-#   403 "no valid license") → `antigravity (hanoman)`. Token TAK PERNAH di-refresh; token yang
-#   kedaluwarsa (agy tak berjalan) = nol panggilan jaringan. Cache 60s, timeout 5s.
+#   POST https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary
+#   dengan UA `antigravity/cli/<versi terpasang> (hanoman)`, sesuai sumber agy 1.5.19.
+#   Bila versi tak terbaca atau sumber utama gagal, fallback ke host cloudcode-pa dengan UA
+#   `antigravity (hanoman)`. Token TAK PERNAH di-refresh; token kedaluwarsa = nol request kuota.
+#   Cache 60s, anggaran request kuota 5s. Tool MCP tetap `hanoman_limits_antigravity` (read).
 #   `windows[]` = satu per (grup model × bucket): label "Gemini · Mingguan", "Claude/GPT · Sesi 5 jam";
 #   usedPct = round((1 − remainingFraction) × 100); `isActive` true hanya untuk bucket yang habis.
 #   status: ok = fetch sukses; stale = token kedaluwarsa/fetch gagal sesudah pernah sukses (data

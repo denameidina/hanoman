@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AntigravityLimitsDTO, LimitWindow, LimitSeverity } from "@hanoman/shared";
 import { effectiveStr } from "../config";
+import { antigravityVersionInfo } from "./antigravity-version";
 
 // ADR-0224 — limit langganan Antigravity CLI (`agy`).
 //
@@ -28,11 +29,10 @@ import { effectiveStr } from "../config";
 // - Sumber token hanya Keychain macOS (go-keyring: service `gemini`, akun `antigravity`). Di platform
 //   lain agy memakai secret-service/berkas yang lokasinya belum terverifikasi → `unavailable`.
 
-const QUOTA_URL = "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary";
-// Terukur 2026-10-18: tanpa `antigravity` di User-Agent endpoint menjawab 403 "You do not have a valid
-// license of this product" untuk token yang sama yang menjawab 200 bila ada. Nilainya tetap menyebut
-// pemanggil sebenarnya — hanoman — alih-alih menyamar sebagai versi agy tertentu.
-const USER_AGENT = "antigravity (hanoman)";
+const QUOTA_PATH = "/v1internal:retrieveUserQuotaSummary";
+const AGY_QUOTA_URL = `https://daily-cloudcode-pa.googleapis.com${QUOTA_PATH}`;
+const LEGACY_QUOTA_URL = `https://cloudcode-pa.googleapis.com${QUOTA_PATH}`;
+const installedVersion = async () => (await antigravityVersionInfo()).version;
 // Endpoint internal Google, bukan endpoint kita: lebih jarang dari claude (30 dtk) sudah cukup untuk
 // angka yang bergerak per jam/minggu.
 const TTL_MS = 60_000;
@@ -130,6 +130,7 @@ export type AntigravityLimitsDeps = {
   platform: NodeJS.Platform;
   token: () => AgyToken | null;
   project: () => string | null;
+  version: () => Promise<string | null>;
   fetch: typeof fetch;
   now: () => number;
 };
@@ -141,26 +142,42 @@ const prodDeps: AntigravityLimitsDeps = {
   // membaca Keychain asli lalu memanggil Google dari dalam test.
   token: () => (effectiveStr("HANOMAN_ANTIGRAVITY_LIMITS_FETCH") === "0" ? null : readAgyToken()),
   project: defaultProject,
+  version: installedVersion,
   fetch: (...a) => fetch(...a),
   now: Date.now,
 };
 
-/** ADR-0234 · satu panggilan kuota untuk token tertentu. null = gagal / bentuk tak dikenali. */
-export async function fetchAgyWindows(tok: AgyToken, project: string | null, f: typeof fetch): Promise<LimitWindow[] | null> {
-  try {
-    const res = await f(QUOTA_URL, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${tok.accessToken}`, "content-type": "application/json", "user-agent": USER_AGENT,
-      },
-      body: JSON.stringify(project ? { project } : {}),
-      // Endpoint yang menggantung tak boleh menumpuk koneksi di bawah siar 30 dtk (SPEC-197).
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) return null;
-    const windows = mapQuota(await res.json());
-    return windows.length ? windows : null;
-  } catch { return null; }
+/** Sumber kuota bersama untuk akun bawaan dan akun runtime terdaftar (ADR-0224/0234). */
+export async function fetchAgyWindows(
+  tok: AgyToken, project: string | null, f: typeof fetch,
+  readVersion: () => Promise<string | null> = installedVersion,
+): Promise<LimitWindow[] | null> {
+  const version = await readVersion();
+  const body = JSON.stringify(project ? { project } : {});
+  const signal = AbortSignal.timeout(5000);
+
+  async function request(url: string, userAgent: string): Promise<LimitWindow[] | null> {
+    try {
+      const res = await f(url, {
+        method: "POST",
+        headers: { authorization: `Bearer ${tok.accessToken}`, "content-type": "application/json", "user-agent": userAgent },
+        body,
+        signal,
+      });
+      if (!res.ok) return null;
+      const windows = mapQuota(await res.json());
+      return windows.length ? windows : null;
+    } catch { return null; }
+  }
+
+  if (version) {
+    // agy 1.5.19: UA tanpa versi melewatkan Gemini. Host cloudcode-pa bisa menjawab 100%
+    // sisa Gemini saat daily-cloudcode-pa sudah mencatat pemakaian, sesuai angka di /usage.
+    const windows = await request(AGY_QUOTA_URL, `antigravity/cli/${version} (hanoman)`);
+    if (windows || signal.aborted) return windows;
+  }
+
+  return request(LEGACY_QUOTA_URL, "antigravity (hanoman)");
 }
 
 async function fetchQuota(deps: AntigravityLimitsDeps): Promise<AntigravityLimitsDTO> {
@@ -168,7 +185,7 @@ async function fetchQuota(deps: AntigravityLimitsDeps): Promise<AntigravityLimit
   const tok = deps.token();
   if (!tok) return fallback();
   if (tok.expiry !== null && tok.expiry - EXPIRY_SKEW_MS <= deps.now()) return fallback();
-  const windows = await fetchAgyWindows(tok, deps.project(), deps.fetch);
+  const windows = await fetchAgyWindows(tok, deps.project(), deps.fetch, deps.version);
   if (!windows) return fallback();
   const dto: AntigravityLimitsDTO = { status: "ok", windows, fetchedAt: new Date(deps.now()).toISOString() };
   lastOk = dto;
