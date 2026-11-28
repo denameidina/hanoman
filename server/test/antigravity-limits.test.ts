@@ -28,6 +28,7 @@ function deps(over: Partial<AntigravityLimitsDeps> = {}): AntigravityLimitsDeps 
     platform: "darwin",
     token: () => ({ accessToken: "tok", expiry: NOW + 3_600_000 }),
     project: () => "proj-1",
+    version: async () => null,
     fetch: ok(QUOTA) as unknown as typeof fetch,
     now: () => NOW,
     ...over,
@@ -80,10 +81,40 @@ describe("getAntigravityLimits", () => {
     expect(JSON.parse(String(init!.body))).toEqual({ project: "proj-1" });
   });
 
+  it("memakai host agy dan versi terpasang agar kuota Gemini ikut terbaca", async () => {
+    const fetchQuota = vi.fn(async (url: string, init: RequestInit) => {
+      const nativeRequest = url === "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
+        && new Headers(init.headers).get("user-agent") === "antigravity/cli/1.5.19 (hanoman)";
+      const body = nativeRequest ? QUOTA : { groups: [QUOTA.groups[1]] };
+      return new Response(JSON.stringify(body));
+    });
+    const d = deps({ version: async () => "1.5.19", fetch: fetchQuota as typeof fetch });
+
+    const r = await getAntigravityLimits(d);
+    expect(r.windows.map((w) => w.label)).toEqual([
+      "Gemini · Mingguan", "Gemini · Sesi 5 jam", "Claude/GPT · Mingguan", "Claude/GPT · Sesi 5 jam",
+    ]);
+    expect(fetchQuota).toHaveBeenCalledTimes(1);
+  });
+
+  it("host agy gagal → pertahankan sumber lama bila masih menjawab", async () => {
+    const fetchQuota = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(QUOTA)));
+    const r = await getAntigravityLimits(deps({ version: async () => "1.5.19", fetch: fetchQuota }));
+
+    expect(r.status).toBe("ok");
+    expect(r.windows).toHaveLength(4);
+    expect(fetchQuota.mock.calls.map(([url]) => new URL(String(url)).host))
+      .toEqual(["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com"]);
+  });
+
   it("token kedaluwarsa → NOL panggilan jaringan, unavailable", async () => {
-    const d = deps({ token: () => ({ accessToken: "tok", expiry: NOW - 1 }) });
+    const version = vi.fn(async () => "1.5.19");
+    const d = deps({ token: () => ({ accessToken: "tok", expiry: NOW - 1 }), version });
     expect((await getAntigravityLimits(d)).status).toBe("unavailable");
     expect(d.fetch).not.toHaveBeenCalled();
+    expect(version).not.toHaveBeenCalled();
   });
 
   it("sesudah sukses, token kedaluwarsa memberi data terakhir sebagai stale", async () => {
