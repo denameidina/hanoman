@@ -29,3 +29,10 @@ me-review dan merge. Prompt semua flow kini juga memetakan fase → skill superp
 - `Spec.stage` tak bergerak untuk sesi reverse — progres hanya lewat berkas fase.
 - Repo target mendapat Stop hook docs; repo hanoman sendiri tetap tanpa gate (ADR-0023).
 - DELETE sesi reverse membuang worktree-nya, sama seperti sesi backlog item.
+
+## Amandemen 2026-12-07 — Stop hook memblokir sekali
+
+Template `ensure-docs-updated.py` di `REVERSE_STANDARD` kini membaca `stop_hook_active` dari stdin dan
+meloloskan Stop berikutnya. Sebelumnya ia memblokir setiap Stop selama implementasi ter-stage tanpa docs,
+termasuk sesudah agen menyatakan "no docs update needed". Repo yang di-scaffold atau di-reverse sebelum
+tanggal ini masih memakai hook lama; perbarui berkasnya secara manual.

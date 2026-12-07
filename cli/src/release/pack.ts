@@ -35,6 +35,8 @@ export const REQUIRED_ARTIFACTS = [
   // ADR-0233 · skill bundel di-seed ke $HANOMAN_HOME/skills oleh bundledSkillsDir() — tanpa berkas ini
   // fase Mockup di runtime non-codex kehilangan skill-nya di setiap instalasi npm.
   "skills/codex-image/SKILL.md", "skills/codex-image/scripts/codex-image.sh",
+  // ADR-0236 · skill scaffold portabel; SKILL.md-nya menunjuk standar docs di references/.
+  "skills/scaffold-project/SKILL.md", "skills/scaffold-project/references/docs-standard.md",
 ] as const;
 
 export function packageJsonFor(version: string, deps: Record<string, string>): object {

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PIPELINES, REVERSE_STANDARD } from "@hanoman/runner";
 import {
   BUNDLED_MARKER, bundledSkillNames, bundledSkillsDir, isBundledCopy, seedBundledSkills,
 } from "../src/services/bundled-skills";
@@ -95,5 +96,15 @@ describe("bundel paket", () => {
     expect(md).toContain("${HANOMAN_HOME:-$HOME/.hanoman}/skills/codex-image/scripts/codex-image.sh");
     expect(md).toContain("Pick the engine first");
     expect(statSync(join(bundledSkillsDir(), "codex-image", "scripts", "codex-image.sh")).mode & 0o111).not.toBe(0);
+  });
+
+  // ADR-0236 · skill portabel memuat SALINAN standar & pipeline flow scaffold; ubah sumbernya → ubah salinannya.
+  it("scaffold-project setara flow scaffold: standar docs byte-identik dan fase berurutan", () => {
+    expect(bundledSkillNames()).toContain("scaffold-project");
+    const dir = join(bundledSkillsDir(), "scaffold-project");
+    expect(readFileSync(join(dir, "references", "docs-standard.md"), "utf8")).toBe(REVERSE_STANDARD);
+    const md = readFileSync(join(dir, "SKILL.md"), "utf8");
+    expect(md).toContain(PIPELINES.scaffold.join(" → "));
+    expect(md).toContain("HEAD:refs/heads/scaffold-docs");
   });
 });
