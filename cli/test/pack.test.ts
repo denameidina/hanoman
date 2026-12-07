@@ -143,6 +143,10 @@ describe("ADR-0233 · skill bundel ikut terpaket", () => {
     expect(REQUIRED_ARTIFACTS).toContain("skills/codex-image/SKILL.md");
     expect(REQUIRED_ARTIFACTS).toContain("skills/codex-image/scripts/codex-image.sh");
   });
+  it("ADR-0236 · SKILL.md dan standar docs scaffold-project wajib ada di artefak", () => {
+    expect(REQUIRED_ARTIFACTS).toContain("skills/scaffold-project/SKILL.md");
+    expect(REQUIRED_ARTIFACTS).toContain("skills/scaffold-project/references/docs-standard.md");
+  });
 });
 
 // Insiden 0.9.38 · `skills/` tersalin ke dist-npm dan lolos gerbang REQUIRED_ARTIFACTS (yang memeriksa

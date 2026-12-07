@@ -100,7 +100,7 @@ Tulis .claude/hooks/ensure-docs-updated.py lalu chmod +x. Sesuaikan IMPLEMENTATI
 dengan folder implementasi nyata repo ini (hasil fase Scan):
 
   #!/usr/bin/env python3
-  """Stop hook: blok bila implementasi ter-stage tanpa update docs."""
+  """Stop hook: blok SEKALI bila implementasi ter-stage tanpa update docs."""
   import json, subprocess, sys
 
   IMPLEMENTATION_PREFIXES = ("src/",)  # SESUAIKAN dengan repo ini
@@ -111,7 +111,16 @@ dengan folder implementasi nyata repo ini (hasil fase Scan):
                            text=True, capture_output=True).stdout
       return [l.strip() for l in out.splitlines() if l.strip()]
 
+  def already_blocked():
+      # true = agent sudah pernah ditahan hook ini dan sudah menjawab; menahan lagi = loop.
+      try:
+          return json.load(sys.stdin).get("stop_hook_active") is True
+      except (ValueError, AttributeError):
+          return False
+
   def main():
+      if already_blocked():
+          return 0
       paths = staged()
       impl = [p for p in paths if p.startswith(IMPLEMENTATION_PREFIXES)]
       docs = [p for p in paths if p.startswith(DOC_PREFIXES)]
